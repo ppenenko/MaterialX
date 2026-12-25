@@ -9,4 +9,4 @@
 	url = https://github.com/thedmd/imgui-node-editor
 [submodule "contrib/metashade"]
 	path = contrib/metashade
-	url = https://github.com/metashade/metashade.git
+	url = https://github.com/ppenenko/metashade.git
