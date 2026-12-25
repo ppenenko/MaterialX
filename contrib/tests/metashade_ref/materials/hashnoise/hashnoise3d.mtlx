@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<materialx version="1.39">
+  <hashnoise3d name="hash" type="float" />
+  <convert name="hash_color" type="color3">
+    <input name="in" type="float" nodename="hash" />
+  </convert>
+  <surface_unlit name="unlit" type="surfaceshader">
+    <input name="emission_color" type="color3" nodename="hash_color" />
+  </surface_unlit>
+  <surfacematerial name="hashnoise3d" type="material">
+    <input name="surfaceshader" type="surfaceshader" nodename="unlit" />
+  </surfacematerial>
+</materialx>
