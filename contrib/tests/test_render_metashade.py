@@ -284,6 +284,21 @@ class TestRenderMetashadeHashNoise(_AllBackends, MetashadeOverrideTestBase):
         override_env.run_test(case, subtests)
 
 
+class TestRenderMetashadePNoise(_AllBackends, MetashadeOverrideTestBase):
+    """Test rendering the ``pnoise2d``, ``pnoise3d``, ``psnoise2d``, and
+    ``psnoise3d`` periodic Perlin noise nodes.
+
+    The nodes come from ``metashade.std.noise``. Signed ``psnoise``
+    materials remap ``[-1, 1]`` to ``[0, 1]`` for display.
+    """
+    SUBDIR = "pnoise"
+
+    @pytest.mark.parametrize("case", _get_metashade_material_files(SUBDIR))
+    def test_render(self, case: RenderTestCase, subtests, override_env):
+        """Test rendering with the periodic Perlin noise nodes."""
+        override_env.run_test(case, subtests)
+
+
 _STANDARD_SURFACE_TEST_PATHS = (
     "Examples/StandardSurface/standard_surface_default.mtlx",
     "Examples/StandardSurface/standard_surface_plastic.mtlx",

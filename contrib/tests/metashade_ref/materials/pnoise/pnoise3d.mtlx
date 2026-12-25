@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<materialx version="1.39">
+  <position name="pos" type="vector3" />
+  <multiply name="scaled_pos" type="vector3">
+    <input name="in1" type="vector3" nodename="pos" />
+    <input name="in2" type="vector3" value="4.0, 4.0, 4.0" />
+  </multiply>
+  <pnoise3d name="noise" type="float">
+    <input name="position" type="vector3" nodename="scaled_pos" />
+  </pnoise3d>
+  <convert name="noise_color" type="color3">
+    <input name="in" type="float" nodename="noise" />
+  </convert>
+  <surface_unlit name="unlit" type="surfaceshader">
+    <input name="emission_color" type="color3" nodename="noise_color" />
+  </surface_unlit>
+  <surfacematerial name="pnoise3d" type="material">
+    <input name="surfaceshader" type="surfaceshader" nodename="unlit" />
+  </surfacematerial>
+</materialx>
