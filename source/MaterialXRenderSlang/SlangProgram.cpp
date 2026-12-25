@@ -438,12 +438,16 @@ void SlangProgram::bindUniformGeomprops(MeshPtr mesh)
                 {
                     case 1:
                         bindUniform(input.name, TypedValue<float>::createValue(0.f));
+                        break;
                     case 2:
                         bindUniform(input.name, TypedValue<Vector2>::createValue(Vector2(0.f, 0.f)));
+                        break;
                     case 3:
                         bindUniform(input.name, TypedValue<Vector3>::createValue(Vector3(0.f, 0.f, 0.f)));
+                        break;
                     case 4:
                         bindUniform(input.name, TypedValue<Vector4>::createValue(Vector4(0.f, 0.f, 0.f, 1.f)));
+                        break;
                     default:
                         throw ExceptionRenderError("Invalid type in toSlangFormat");
                 }
@@ -1011,6 +1015,12 @@ const SlangProgram::UniformInputMap& SlangProgram::updateUniformsList()
 
                 populateUniformInput(slangCursor, typeDesc, name, value, shaderPort, populateUniformInput);
             }
+        }
+
+        if (fieldIndex < cursor.m_typeLayout->getFieldCount() &&
+            std::string(cursor.m_typeLayout->getFieldByIndex(fieldIndex)->getName()) == HW::LIGHT_DATA_INSTANCE)
+        {
+            ++fieldIndex;
         }
 
         if (fieldIndex != cursor.m_typeLayout->getFieldCount())

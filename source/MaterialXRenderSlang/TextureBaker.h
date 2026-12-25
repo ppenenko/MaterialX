@@ -16,6 +16,7 @@
 
 #include <MaterialXRenderSlang/Export.h>
 
+#include <MaterialXRenderSlang/SlangFramebuffer.h>
 #include <MaterialXRenderSlang/SlangRenderer.h>
 #include <MaterialXGenSlang/SlangShaderGenerator.h>
 

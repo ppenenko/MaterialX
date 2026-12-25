@@ -24,7 +24,7 @@ using SlangProgramPtr = std::shared_ptr<class SlangProgram>;
 using SlangContextPtr = std::shared_ptr<class SlangContext>;
 using SlangMaterialPtr = std::shared_ptr<class SlangMaterial>;
 
-class SlangMaterial : public ShaderMaterial
+class MX_RENDERSLANG_API SlangMaterial : public ShaderMaterial
 {
   public:
     static SlangMaterialPtr create(SlangContextPtr context);

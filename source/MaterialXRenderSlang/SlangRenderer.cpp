@@ -14,7 +14,6 @@
 #include <MaterialXFormat/File.h>
 #include <MaterialXFormat/Util.h>
 
-#include <MaterialXRenderHw/SimpleWindow.h>
 #include <MaterialXRender/TinyObjLoader.h>
 #include <MaterialXRender/CgltfLoader.h>
 
@@ -48,14 +47,6 @@ void SlangRenderer::initialize(RenderContextHandle renderContextHandle)
     if (!_initialized)
     {
         _initialized = true;
-
-        // Create window
-        _window = SimpleWindow::create();
-
-        if (!_window->initialize("Renderer Window", _width, _height, nullptr))
-        {
-            throw ExceptionRenderError("Failed to initialize renderer window");
-        }
 
         if (renderContextHandle)
             _context = SlangContext::create((const char*)renderContextHandle);

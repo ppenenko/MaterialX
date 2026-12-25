@@ -26,7 +26,7 @@ using SlangContextPtr = std::shared_ptr<class SlangContext>;
 using SlangBlitPtr = std::shared_ptr<class SlangBlit>;
 class SlangShaderCache;
 
-class SlangContext
+class MX_RENDERSLANG_API SlangContext
 {
   public:
     SlangContext(std::string_view deviceType = "Default");

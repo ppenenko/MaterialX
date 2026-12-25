@@ -20,7 +20,6 @@ MATERIALX_NAMESPACE_BEGIN
 
 using SlangFramebufferPtr = std::shared_ptr<class SlangFramebuffer>;
 using SlangContextPtr = std::shared_ptr<class SlangContext>;
-using SimpleWindowPtr = std::shared_ptr<class SimpleWindow>;
 
 // Shared pointer to an SlangRenderer
 using SlangRendererPtr = std::shared_ptr<class SlangRenderer>;
@@ -115,7 +114,6 @@ class MX_RENDERSLANG_API SlangRenderer : public ShaderRenderer
     bool _initialized;
 
     SlangContextPtr _context;
-    SimpleWindowPtr _window;
     SlangProgramPtr _program;
     SlangFramebufferPtr _framebuffer;
 

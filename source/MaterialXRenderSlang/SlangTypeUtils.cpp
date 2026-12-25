@@ -575,7 +575,7 @@ void clearSlangValue(const rhi::ShaderCursor& cursor, size_t slangByteSize)
     if (slangByteSize > staticZerodataByteSize)
     {
         std::vector<uint8_t> dynamicZerodata(slangByteSize, 0);
-        cursor.setData(staticZerodata, slangByteSize);
+        cursor.setData(dynamicZerodata.data(), slangByteSize);
     }
     else
     {

@@ -35,7 +35,7 @@ class SlangBlit
         rhi::ITexture* texture);
 
   private:
-    rhi::ComPtr<rhi::IRenderPipeline> SlangBlit::getPipeline(rhi::Format dstFormat);
+    rhi::ComPtr<rhi::IRenderPipeline> getPipeline(rhi::Format dstFormat);
 
   private:
     SlangContext* _context;
@@ -45,7 +45,7 @@ class SlangBlit
     rhi::ComPtr<rhi::IShaderProgram> _program;
     std::map<rhi::Format, rhi::ComPtr<rhi::IRenderPipeline>> _pipelineCache;
 
-    rhi::ComPtr<rhi::IShaderProgram> SlangBlit::getProgram();
+    rhi::ComPtr<rhi::IShaderProgram> getProgram();
 
     static const std::string BLIT_CODE;
 };

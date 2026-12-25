@@ -15,13 +15,19 @@
 
 #ifdef _MSC_VER
     #pragma warning(disable : 4267)
+#elif defined(__GNUC__) || defined(__clang__)
+    #pragma GCC diagnostic push
+    #pragma GCC diagnostic ignored "-Wshadow"
 #endif
 #include <slang-rhi.h>
 #include <slang-rhi/shader-cursor.h>
 #ifdef _MSC_VER
     #pragma warning(default : 4267)
+#elif defined(__GNUC__) || defined(__clang__)
+    #pragma GCC diagnostic pop
 #endif
 
+#include <cstring>
 #include <optional>
 
 MATERIALX_NAMESPACE_BEGIN
@@ -48,8 +54,8 @@ class SlangRenderPassColorAttachment
 
     void setResolveTarget(rhi::ComPtr<rhi::ITextureView> resolveTarget)
     {
-        _resolveTarget = _resolveTarget;
-        _rhiColorAttachment.resolveTarget = resolveTarget;
+        _resolveTarget = resolveTarget;
+        _rhiColorAttachment.resolveTarget = _resolveTarget;
     }
 
     void setLoadOp(rhi::LoadOp loadOp) { _rhiColorAttachment.loadOp = loadOp; }
