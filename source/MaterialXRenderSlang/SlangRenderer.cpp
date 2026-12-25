@@ -35,6 +35,10 @@ SlangRendererPtr SlangRenderer::create(unsigned int width, unsigned int height, 
 SlangRenderer::SlangRenderer(unsigned int width, unsigned int height, Image::BaseType baseType) :
     ShaderRenderer(width, height, baseType),
     _initialized(false),
+    _deviceType("Default"),
+    _useSoftwareAdapter(false),
+    _shaderCachePath("./shadercache"),
+    _enableValidation(SlangContext::DEFAULT_ENABLE_VALIDATION),
     _screenColor(DEFAULT_SCREEN_COLOR_LIN_REC709)
 {
     _geometryHandler = GeometryHandler::create();
@@ -44,17 +48,27 @@ SlangRenderer::SlangRenderer(unsigned int width, unsigned int height, Image::Bas
 
 void SlangRenderer::initialize(RenderContextHandle renderContextHandle)
 {
+    const string deviceType = renderContextHandle ? string((const char*) renderContextHandle) : string("Default");
+    initialize(deviceType, _useSoftwareAdapter, _shaderCachePath, _enableValidation);
+}
+
+void SlangRenderer::initialize(const string& deviceType,
+                               bool useSoftwareAdapter,
+                               const FilePath& shaderCachePath,
+                               bool enableValidation)
+{
     if (!_initialized)
     {
-        _initialized = true;
+        _deviceType = deviceType.empty() ? string("Default") : deviceType;
+        _useSoftwareAdapter = useSoftwareAdapter;
+        _shaderCachePath = shaderCachePath;
+        _enableValidation = enableValidation;
 
-        if (renderContextHandle)
-            _context = SlangContext::create((const char*)renderContextHandle);
-        else
-            _context = SlangContext::create();
+        _context = SlangContext::create(_deviceType, _useSoftwareAdapter, _shaderCachePath, _enableValidation);
         _program = SlangProgram::create(_context);
 
         createFrameBuffer(true);
+        _initialized = true;
     }
 }
 
@@ -62,9 +76,13 @@ SlangRenderer::~SlangRenderer() = default;
 
 void SlangRenderer::reset()
 {
-    _program = SlangProgram::create(_context);
     _initialized = false;
-    initialize({});
+    initialize(_deviceType, _useSoftwareAdapter, _shaderCachePath, _enableValidation);
+}
+
+string SlangRenderer::getAdapterName() const
+{
+    return _context ? _context->getAdapterName() : string();
 }
 
 ImageHandlerPtr SlangRenderer::createImageHandler(ImageLoaderPtr imageLoader)

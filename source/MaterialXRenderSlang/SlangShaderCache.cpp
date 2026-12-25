@@ -4,12 +4,17 @@
 //
 
 #include <MaterialXRenderSlang/SlangShaderCache.h>
+#include <atomic>
+#include <filesystem>
 #include <fstream>
+#include <thread>
 
 MATERIALX_NAMESPACE_BEGIN
 
 namespace
 {
+
+std::atomic<uint64_t> g_tmpCounter{ 0 };
 
 std::string encodeBase64(const void* data, const size_t size)
 {
@@ -51,7 +56,7 @@ std::string encodeBase64(const void* data, const size_t size)
 SlangShaderCache::SlangShaderCache(const FilePath& cachePath) :
     _cachePath(cachePath)
 {
-    _cachePath.createDirectory();
+    _cachePath.createDirectory(true);
 }
 
 rhi::Result SlangShaderCache::writeCache(ISlangBlob* key, ISlangBlob* data)
@@ -61,12 +66,36 @@ rhi::Result SlangShaderCache::writeCache(ISlangBlob* key, ISlangBlob* data)
     filename += ".slangcache";
     FilePath path = _cachePath / filename;
 
-    std::ofstream ofs(path, std::ios::binary);
-    if (!ofs)
-        return SLANG_E_NOT_FOUND;
+    const auto tidHash = std::hash<std::thread::id>{}(std::this_thread::get_id());
+    const uint64_t seq = g_tmpCounter.fetch_add(1, std::memory_order_relaxed);
+    FilePath tmpPath = _cachePath / (filename + "." + std::to_string(tidHash) + "." + std::to_string(seq) + ".tmp");
 
-    ofs.write((const char*) data->getBufferPointer(),
-              data->getBufferSize());
+    {
+        std::ofstream ofs(tmpPath, std::ios::binary);
+        if (!ofs)
+            return SLANG_E_NOT_FOUND;
+
+        ofs.write((const char*) data->getBufferPointer(),
+                  data->getBufferSize());
+        if (!ofs)
+        {
+            ofs.close();
+            std::error_code ec;
+            std::filesystem::remove(tmpPath.asString(), ec);
+            return SLANG_E_NOT_FOUND;
+        }
+    }
+
+    std::error_code ec;
+    std::filesystem::rename(tmpPath.asString(), path.asString(), ec);
+    if (ec)
+    {
+        std::error_code removeEc;
+        std::filesystem::remove(tmpPath.asString(), removeEc);
+        // Another worker may have written the same cache entry concurrently.
+        if (!std::filesystem::exists(path.asString(), removeEc))
+            return SLANG_E_NOT_FOUND;
+    }
     return SLANG_OK;
 }
 

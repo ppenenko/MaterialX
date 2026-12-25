@@ -49,6 +49,13 @@ class MX_RENDERSLANG_API SlangRenderer : public ShaderRenderer
     /// The exception will contain a list of initialization errors.
     void initialize(RenderContextHandle renderContextHandle = nullptr) override;
 
+    /// Initialize with explicit graphics API, adapter, shader cache, and validation settings.
+    /// Pass an empty shaderCachePath to disable persistent disk shader caching.
+    void initialize(const string& deviceType,
+                    bool useSoftwareAdapter = false,
+                    const FilePath& shaderCachePath = FilePath("./shadercache"),
+                    bool enableValidation = SlangContext::DEFAULT_ENABLE_VALIDATION);
+
     /// @}
     /// @name Rendering
     /// @{
@@ -99,6 +106,9 @@ class MX_RENDERSLANG_API SlangRenderer : public ShaderRenderer
         return _framebuffer;
     }
 
+    /// Return the active graphics adapter name, or empty string if uninitialized.
+    string getAdapterName() const;
+
     /// Render the current program in texture space to an off-screen buffer.
     void renderTextureSpace(const Vector2& uvMin, const Vector2& uvMax);
 
@@ -109,9 +119,12 @@ class MX_RENDERSLANG_API SlangRenderer : public ShaderRenderer
     void createFrameBuffer(bool encodeSrgb);
 
   private:
-    // SlangProgramPtr _program;
-
     bool _initialized;
+
+    string _deviceType;
+    bool _useSoftwareAdapter;
+    FilePath _shaderCachePath;
+    bool _enableValidation;
 
     SlangContextPtr _context;
     SlangProgramPtr _program;

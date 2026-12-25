@@ -29,12 +29,34 @@ class SlangShaderCache;
 class MX_RENDERSLANG_API SlangContext
 {
   public:
-    SlangContext(std::string_view deviceType = "Default");
+    static constexpr bool DEFAULT_ENABLE_VALIDATION =
+#ifdef _DEBUG
+        true;
+#else
+        false;
+#endif
+
+    SlangContext(std::string_view deviceType = "Default",
+                 bool useSoftwareAdapter = false,
+                 const FilePath& shaderCachePath = FilePath("./shadercache"),
+                 bool enableValidation = DEFAULT_ENABLE_VALIDATION);
     ~SlangContext();
 
-    static SlangContextPtr create(std::string_view deviceType = "Default");
+    static SlangContextPtr create(std::string_view deviceType = "Default",
+                                  bool useSoftwareAdapter = false,
+                                  const FilePath& shaderCachePath = FilePath("./shadercache"),
+                                  bool enableValidation = DEFAULT_ENABLE_VALIDATION);
 
     const rhi::ComPtr<rhi::IDevice>& getDevice() { return _device; }
+
+    /// Return the name of the active graphics adapter, or empty string if unavailable.
+    std::string getAdapterName() const
+    {
+        if (!_device)
+            return {};
+        const char* name = _device->getInfo().adapterName;
+        return name ? std::string(name) : std::string();
+    }
 
     SlangCommandEncoderPtr createCommandEncoder()
     {
