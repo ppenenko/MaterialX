@@ -206,8 +206,11 @@ The GLSL backend renders with MaterialX's OpenGL `GlslRenderer`.  The OSL
 backend renders with OSL's `testrender` through MaterialX's `OslRenderer`
 when the `OSL_ROOT` environment variable points at an OSL install;
 otherwise it only generates and compares shaders.  The Slang backend
-currently generates and compares `.slang` shaders using
-`SlangShaderGenerator` (`PyMaterialXGenSlang`).  `testrender`'s
+renders with MaterialX's `SlangRenderer` when `PyMaterialXRenderSlang` is
+built (`MATERIALX_BUILD_RENDER_SLANG=ON`), honoring optional
+`MATERIALX_SLANG_DEVICE`, `MATERIALX_SLANG_SOFTWARE`, and
+`MATERIALX_SLANG_CACHE_DIR` environment variables; otherwise it only
+generates and compares `.slang` shaders.  `testrender`'s
 intermediate files (`.oso`, scene XML, error logs) go to a temporary
 directory, and only the `*_osl.png` images land next to the baselines.
 

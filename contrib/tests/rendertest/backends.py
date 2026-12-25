@@ -416,10 +416,16 @@ class OslBackend(Backend):
 
 
 class SlangBackend(Backend):
-    """Slang generation via ``SlangShaderGenerator``.
+    """Slang generation, rendered with ``SlangRenderer`` when
+    ``PyMaterialXRenderSlang`` is available.
 
-    Currently generates shaders only; rendering via ``SlangRenderer``
-    will be wired up once ``PyMaterialXRenderSlang`` bindings land.
+    Optional environment variables control device initialization:
+    - ``MATERIALX_SLANG_DEVICE``: ``Default`` (default), ``D3D12``,
+      ``Vulkan``, ``Metal``, or ``WGPU``.
+    - ``MATERIALX_SLANG_SOFTWARE``: set to ``1``/``true`` to select a
+      software rasterizer adapter (e.g. WARP or Lavapipe).
+    - ``MATERIALX_SLANG_CACHE_DIR``: persistent shader cache directory
+      (empty/unset disables on-disk caching so tests don't dirty CWD).
     """
 
     id = "slang"
@@ -428,6 +434,35 @@ class SlangBackend(Backend):
     has_vertex_stage = True
     # SlangFramebuffer readbacks are top-down.
     flip_saved_image = False
+
+    @classmethod
+    def _create_renderer(cls, search_path, scene_options):
+        try:
+            import MaterialX.PyMaterialXRenderSlang as mx_render_slang
+        except ImportError:
+            return None
+
+        device_type = os.environ.get("MATERIALX_SLANG_DEVICE", "Default")
+        use_software = os.environ.get(
+            "MATERIALX_SLANG_SOFTWARE", "",
+        ).lower() in ("1", "true", "yes")
+        cache_dir = os.environ.get("MATERIALX_SLANG_CACHE_DIR", "")
+        cache_path = mx.FilePath(cache_dir) if cache_dir else mx.FilePath()
+
+        renderer = mx_render_slang.SlangRenderer.create(
+            scene_options.width, scene_options.height,
+            mx_render.BaseType.UINT8,
+        )
+        renderer.initialize(
+            deviceType=device_type,
+            useSoftwareAdapter=use_software,
+            shaderCachePath=cache_path,
+        )
+        image_handler = renderer.createImageHandler(
+            mx_render.StbImageLoader.create(),
+        )
+        setup_raster_scene(renderer, image_handler, search_path, scene_options)
+        return renderer
 
 
 BACKENDS: dict[str, type[Backend]] = {
