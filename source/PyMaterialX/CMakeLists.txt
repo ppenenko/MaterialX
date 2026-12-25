@@ -75,6 +75,9 @@ if (MATERIALX_BUILD_RENDER)
     if (APPLE AND MATERIALX_BUILD_GEN_MSL)
         add_subdirectory(PyMaterialXRenderMsl)
     endif()
+    if (MATERIALX_BUILD_GEN_SLANG AND (MATERIALX_BUILD_RENDER_SLANG OR MATERIALX_SLANG_RHI_SOURCE_DIR))
+        add_subdirectory(PyMaterialXRenderSlang)
+    endif()
 endif()
 
 if (MATERIALX_BUILD_DOCS)
@@ -98,7 +101,7 @@ if (MATERIALX_BUILD_DOCS)
                               PyMaterialXGenGlsl PyMaterialXGenMsl PyMaterialXGenMdl
                               PyMaterialXGenOsl PyMaterialXGenSlang PyMaterialXRender
                               PyMaterialXRenderGlsl PyMaterialXRenderOsl
-                              PyMaterialXRenderMsl PyMaterialXTrace)
+                              PyMaterialXRenderMsl PyMaterialXRenderSlang PyMaterialXTrace)
         if(TARGET ${_py_mod})
             add_dependencies(${_py_mod} PyBindDocs)
         endif()
