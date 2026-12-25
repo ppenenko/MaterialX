@@ -96,8 +96,9 @@ if (MATERIALX_BUILD_DOCS)
     # are integrated prior to building the Python extension modules.
     foreach(_py_mod IN ITEMS PyMaterialXCore PyMaterialXFormat PyMaterialXGenShader
                               PyMaterialXGenGlsl PyMaterialXGenMsl PyMaterialXGenMdl
-                              PyMaterialXGenOsl PyMaterialXRender PyMaterialXRenderGlsl
-                              PyMaterialXRenderOsl PyMaterialXRenderMsl PyMaterialXTrace)
+                              PyMaterialXGenOsl PyMaterialXGenSlang PyMaterialXRender
+                              PyMaterialXRenderGlsl PyMaterialXRenderOsl
+                              PyMaterialXRenderMsl PyMaterialXTrace)
         if(TARGET ${_py_mod})
             add_dependencies(${_py_mod} PyBindDocs)
         endif()

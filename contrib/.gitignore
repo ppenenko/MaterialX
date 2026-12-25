@@ -13,9 +13,11 @@ __pycache__/
 !/renders/aswf/**/
 !/renders/aswf/**/*.glsl
 !/renders/aswf/**/*.osl
+!/renders/aswf/**/*.slang
 
 !/renders/adsk/
 /renders/adsk/**
 !/renders/adsk/**/
 !/renders/adsk/**/*.glsl
 !/renders/adsk/**/*.osl
+!/renders/adsk/**/*.slang

@@ -213,14 +213,14 @@ def _get_metashade_material_files(subdir: str):
 
 
 class _AllBackends:
-    """Mixin rendering on every backend, for libraries Metashade generates
-    for all of them.  List it before ``MetashadeOverrideTestBase``."""
+    """Mixin rendering on every backend Metashade currently generates
+    libraries for (GLSL and OSL).  List it before ``MetashadeOverrideTestBase``."""
 
     @pytest.fixture(
         scope="class",
         params=[
             pytest.param(backend_id, marks=getattr(pytest.mark, backend_id))
-            for backend_id in BACKENDS
+            for backend_id in ("glsl", "osl")
         ],
     )
     def override_backend_id(self, request):

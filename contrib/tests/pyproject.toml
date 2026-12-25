@@ -32,4 +32,5 @@ markers = [
     "render: marks tests that perform GPU rendering",
     "glsl: tests run through the GLSL backend",
     "osl: tests run through the OSL backend",
+    "slang: tests run through the Slang backend",
 ]

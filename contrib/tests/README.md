@@ -198,14 +198,16 @@ means running `test_render.py` (stdlib) before
 
 ## Backends
 
-Tests that use the `backend` fixture run once per backend (`glsl`, `osl`).
+Tests that use the `backend` fixture run once per backend (`glsl`, `osl`, `slang`).
 Each backend id is also a marker, so select backends with `-m`, e.g.
-`-m glsl` or `-m osl`.
+`-m glsl`, `-m osl`, or `-m slang`.
 
 The GLSL backend renders with MaterialX's OpenGL `GlslRenderer`.  The OSL
 backend renders with OSL's `testrender` through MaterialX's `OslRenderer`
 when the `OSL_ROOT` environment variable points at an OSL install;
-otherwise it only generates and compares shaders.  `testrender`'s
+otherwise it only generates and compares shaders.  The Slang backend
+currently generates and compares `.slang` shaders using
+`SlangShaderGenerator` (`PyMaterialXGenSlang`).  `testrender`'s
 intermediate files (`.oso`, scene XML, error logs) go to a temporary
 directory, and only the `*_osl.png` images land next to the baselines.
 

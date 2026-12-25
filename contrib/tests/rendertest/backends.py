@@ -22,6 +22,7 @@ import MaterialX as mx
 import MaterialX.PyMaterialXGenGlsl as mx_gen_glsl
 import MaterialX.PyMaterialXGenOsl as mx_gen_osl
 import MaterialX.PyMaterialXGenShader as mx_gen_shader
+import MaterialX.PyMaterialXGenSlang as mx_gen_slang
 import MaterialX.PyMaterialXRender as mx_render
 import MaterialX.PyMaterialXRenderGlsl as mx_render_glsl
 import MaterialX.PyMaterialXRenderOsl as mx_render_osl
@@ -414,6 +415,21 @@ class OslBackend(Backend):
         return overrides
 
 
+class SlangBackend(Backend):
+    """Slang generation via ``SlangShaderGenerator``.
+
+    Currently generates shaders only; rendering via ``SlangRenderer``
+    will be wired up once ``PyMaterialXRenderSlang`` bindings land.
+    """
+
+    id = "slang"
+    generator_class = mx_gen_slang.SlangShaderGenerator
+    file_extension = "slang"
+    has_vertex_stage = True
+    # SlangFramebuffer readbacks are top-down.
+    flip_saved_image = False
+
+
 BACKENDS: dict[str, type[Backend]] = {
-    backend.id: backend for backend in (GlslBackend, OslBackend)
+    backend.id: backend for backend in (GlslBackend, OslBackend, SlangBackend)
 }
