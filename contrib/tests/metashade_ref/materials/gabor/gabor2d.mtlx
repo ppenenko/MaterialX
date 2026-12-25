@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<materialx version="1.39">
+  <texcoord name="uv" type="vector2" />
+  <multiply name="scaled_uv" type="vector2">
+    <input name="in1" type="vector2" nodename="uv" />
+    <input name="in2" type="vector2" value="10.0, 10.0" />
+  </multiply>
+  <gabor2d name="gabor" type="float">
+    <input name="texcoord" type="vector2" nodename="scaled_uv" />
+  </gabor2d>
+  <multiply name="gabor_half" type="float">
+    <input name="in1" type="float" nodename="gabor" />
+    <input name="in2" type="float" value="0.5" />
+  </multiply>
+  <add name="gabor_bias" type="float">
+    <input name="in1" type="float" nodename="gabor_half" />
+    <input name="in2" type="float" value="0.5" />
+  </add>
+  <convert name="gabor_color" type="color3">
+    <input name="in" type="float" nodename="gabor_bias" />
+  </convert>
+  <surface_unlit name="unlit" type="surfaceshader">
+    <input name="emission_color" type="color3" nodename="gabor_color" />
+  </surface_unlit>
+  <surfacematerial name="gabor2d" type="material">
+    <input name="surfaceshader" type="surfaceshader" nodename="unlit" />
+  </surfacematerial>
+</materialx>

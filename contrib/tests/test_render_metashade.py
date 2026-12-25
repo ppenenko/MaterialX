@@ -284,6 +284,20 @@ class TestRenderMetashadeHashNoise(_AllBackends, MetashadeOverrideTestBase):
         override_env.run_test(case, subtests)
 
 
+class TestRenderMetashadeGabor(_AllBackends, MetashadeOverrideTestBase):
+    """Test rendering the ``gabor2d`` and ``gabor3d`` noise nodes.
+
+    The nodes come from ``metashade.std.noise``, and the materials remap
+    the signed output from ``[-1, 1]`` to ``[0, 1]`` for display.
+    """
+    SUBDIR = "gabor"
+
+    @pytest.mark.parametrize("case", _get_metashade_material_files(SUBDIR))
+    def test_render(self, case: RenderTestCase, subtests, override_env):
+        """Test rendering with the gabor noise nodes."""
+        override_env.run_test(case, subtests)
+
+
 _STANDARD_SURFACE_TEST_PATHS = (
     "Examples/StandardSurface/standard_surface_default.mtlx",
     "Examples/StandardSurface/standard_surface_plastic.mtlx",
