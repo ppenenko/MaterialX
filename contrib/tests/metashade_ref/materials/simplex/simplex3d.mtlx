@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<materialx version="1.39">
+  <position name="pos" type="vector3" />
+  <multiply name="scaled_pos" type="vector3">
+    <input name="in1" type="vector3" nodename="pos" />
+    <input name="in2" type="vector3" value="5.0, 5.0, 5.0" />
+  </multiply>
+  <simplex3d name="noise" type="float">
+    <input name="position" type="vector3" nodename="scaled_pos" />
+  </simplex3d>
+  <multiply name="noise_half" type="float">
+    <input name="in1" type="float" nodename="noise" />
+    <input name="in2" type="float" value="0.5" />
+  </multiply>
+  <add name="noise_bias" type="float">
+    <input name="in1" type="float" nodename="noise_half" />
+    <input name="in2" type="float" value="0.5" />
+  </add>
+  <convert name="noise_color" type="color3">
+    <input name="in" type="float" nodename="noise_bias" />
+  </convert>
+  <surface_unlit name="unlit" type="surfaceshader">
+    <input name="emission_color" type="color3" nodename="noise_color" />
+  </surface_unlit>
+  <surfacematerial name="simplex3d" type="material">
+    <input name="surfaceshader" type="surfaceshader" nodename="unlit" />
+  </surfacematerial>
+</materialx>

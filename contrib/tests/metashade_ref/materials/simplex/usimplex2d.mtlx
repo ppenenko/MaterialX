@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<materialx version="1.39">
+  <texcoord name="uv" type="vector2" />
+  <multiply name="scaled_uv" type="vector2">
+    <input name="in1" type="vector2" nodename="uv" />
+    <input name="in2" type="vector2" value="10.0, 10.0" />
+  </multiply>
+  <usimplex2d name="noise" type="float">
+    <input name="texcoord" type="vector2" nodename="scaled_uv" />
+  </usimplex2d>
+  <convert name="noise_color" type="color3">
+    <input name="in" type="float" nodename="noise" />
+  </convert>
+  <surface_unlit name="unlit" type="surfaceshader">
+    <input name="emission_color" type="color3" nodename="noise_color" />
+  </surface_unlit>
+  <surfacematerial name="usimplex2d" type="material">
+    <input name="surfaceshader" type="surfaceshader" nodename="unlit" />
+  </surfacematerial>
+</materialx>
