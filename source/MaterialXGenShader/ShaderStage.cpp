@@ -348,7 +348,7 @@ void ShaderStage::addInclude(const FilePath& includeFilename, const FilePath& so
     tokenSubstitution(context.getShaderGenerator().getTokenSubstitutions(), modifiedFile);
     FilePath resolvedFile = context.resolveSourceFile(modifiedFile, sourceFilename.getParentPath());
 
-    if (!_includes.count(resolvedFile))
+    if (!_includes.count(resolvedFile) && !hasSourceDependency(resolvedFile))
     {
         string content = readFile(resolvedFile);
         if (content.empty())
@@ -356,18 +356,19 @@ void ShaderStage::addInclude(const FilePath& includeFilename, const FilePath& so
             throw ExceptionShaderGenError("Could not find include file: '" + includeFilename.asString() + "'");
         }
         _includes.insert(resolvedFile);
+        addSourceDependency(resolvedFile);
         addBlock(content, resolvedFile, context);
     }
 }
 
 bool ShaderStage::hasSourceDependency(const FilePath& file)
 {
-    return _sourceDependencies.count(file) != 0;
+    return _sourceDependencies.count(file.getNormalized()) != 0;
 }
 
 void ShaderStage::addSourceDependency(const FilePath& file)
 {
-    _sourceDependencies.insert(file);
+    _sourceDependencies.insert(file.getNormalized());
 }
 
 void ShaderStage::addFunctionDefinition(const ShaderNode& node, GenContext& context)

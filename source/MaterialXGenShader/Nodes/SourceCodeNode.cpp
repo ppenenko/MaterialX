@@ -96,10 +96,10 @@ void SourceCodeNode::emitFunctionDefinition(const ShaderNode&, GenContext& conte
     {
         if (!stage.hasSourceDependency(_sourceFilename))
         {
+            stage.addSourceDependency(_sourceFilename);
             const ShaderGenerator& shadergen = context.getShaderGenerator();
             shadergen.emitBlock(_functionSource, _sourceFilename, context, stage);
             shadergen.emitLineBreak(stage);
-            stage.addSourceDependency(_sourceFilename);
         }
     }
 }

@@ -40,6 +40,8 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <vector>
 #include <set>
@@ -547,6 +549,280 @@ TEST_CASE("GenShader: Track Application Variables", "[genshader]")
         context.setApplicationVariableHandler(variableTracker);
         mx::ShaderPtr shader = context.getShaderGenerator().generate(testElement, element, context);
     }
+#endif
+}
+
+namespace
+{
+
+size_t countOccurrences(const std::string& haystack, const std::string& needle)
+{
+    size_t count = 0;
+    size_t pos = 0;
+    while ((pos = haystack.find(needle, pos)) != std::string::npos)
+    {
+        ++count;
+        pos += needle.size();
+    }
+    return count;
+}
+
+void writeTempFile(const mx::FilePath& path, const std::string& content)
+{
+    std::ofstream ofs(path.asString(), std::ios::binary);
+    REQUIRE(ofs.good());
+    ofs << content;
+}
+
+void checkSourceCodeIncludeDedup(
+    mx::DocumentPtr libraries,
+    const mx::FilePath& tempDir,
+    const std::string& mtlxGraph,
+    const std::vector<std::string>& expectedDefs,
+    const std::vector<std::pair<std::string, std::string>>& expectedOrder,
+    const std::vector<mx::FilePath>& expectedDeps,
+    mx::ShaderGeneratorPtr generator)
+{
+    mx::FileSearchPath searchPath = mx::getDefaultDataSearchPath();
+    searchPath.prepend(tempDir);
+
+    mx::GenContext context(generator);
+    context.registerSourceCodeSearchPath(searchPath);
+
+    mx::DocumentPtr doc = mx::createDocument();
+    mx::readFromXmlString(doc, mtlxGraph);
+    doc->setDataLibrary(libraries);
+
+    mx::ElementPtr output = doc->getChild("out");
+    REQUIRE(output != nullptr);
+
+    mx::ShaderPtr shader = generator->generate("test_scn_dedup", output, context);
+    REQUIRE(shader != nullptr);
+
+    const mx::ShaderStage& pixelStage = shader->getStage(mx::Stage::PIXEL);
+    const std::string& code = pixelStage.getSourceCode();
+
+    for (const std::string& def : expectedDefs)
+    {
+        INFO("Checking unique definition of: " << def);
+        REQUIRE(countOccurrences(code, def) == 1);
+    }
+
+    for (const auto& pair : expectedOrder)
+    {
+        const size_t firstPos = code.find(pair.first);
+        const size_t secondPos = code.find(pair.second);
+        INFO("Checking order: '" << pair.first << "' before '" << pair.second << "'");
+        REQUIRE(firstPos != std::string::npos);
+        REQUIRE(secondPos != std::string::npos);
+        REQUIRE(firstPos < secondPos);
+    }
+
+    const mx::StringSet& deps = pixelStage.getSourceDependencies();
+    for (const mx::FilePath& dep : expectedDeps)
+    {
+        const mx::FilePath norm = dep.getNormalized();
+        INFO("Checking source dependency: " << norm.asString());
+        REQUIRE(deps.count(norm.asString()) == 1);
+    }
+}
+
+} // anonymous namespace
+
+TEST_CASE("GenShader: SourceCodeNode Include Deduplication", "[genshader]")
+{
+    mx::FilePath tempDir = mx::FilePath::getCurrentPath() / "tmp_test_sourcecode_include_dedup";
+    tempDir.createDirectory(true);
+
+    struct DirCleanup
+    {
+        mx::FilePath dir;
+        ~DirCleanup()
+        {
+            std::error_code ec;
+            std::filesystem::remove_all(dir.asString(), ec);
+        }
+    } cleanup{ tempDir };
+
+    // Build a small 4-node pure SourceCodeNode hierarchy:
+    //   C: leaf source code node
+    //   B: SourceCodeNode that #includes C
+    //   A: SourceCodeNode that #includes B (transitively C)
+    //   D: SourceCodeNode that #includes B (diamond sibling of A)
+    const mx::FilePath subDir = tempDir / "sub";
+    subDir.createDirectory(true);
+
+    const mx::FilePath fileC = tempDir / "test_scn_c.glsl";
+    const mx::FilePath fileB = tempDir / "test_scn_b.glsl";
+    const mx::FilePath fileA = subDir / "test_scn_a.glsl";
+    const mx::FilePath fileD = tempDir / "test_scn_d.glsl";
+
+    writeTempFile(fileC,
+        "void test_scn_c(float x, out float result)\n"
+        "{\n"
+        "    result = x + 1.0;\n"
+        "}\n");
+    writeTempFile(fileB,
+        "#include \"test_scn_c.glsl\"\n"
+        "void test_scn_b(float x, out float result)\n"
+        "{\n"
+        "    float tmp;\n"
+        "    test_scn_c(x, tmp);\n"
+        "    result = tmp * 2.0;\n"
+        "}\n");
+    writeTempFile(fileA,
+        "#include \"../test_scn_b.glsl\"\n"
+        "void test_scn_a(float x, out float result)\n"
+        "{\n"
+        "    float tmp;\n"
+        "    test_scn_b(x, tmp);\n"
+        "    result = tmp + 3.0;\n"
+        "}\n");
+    writeTempFile(fileD,
+        "#include \"test_scn_b.glsl\"\n"
+        "void test_scn_d(float x, out float result)\n"
+        "{\n"
+        "    float tmp;\n"
+        "    test_scn_b(x, tmp);\n"
+        "    result = tmp - 1.0;\n"
+        "}\n");
+
+    const std::string customDefsXml =
+        "<?xml version=\"1.0\"?>\n"
+        "<materialx version=\"1.39\">\n"
+        "  <nodedef name=\"ND_test_scn_c_float\" node=\"test_scn_c\">\n"
+        "    <input name=\"x\" type=\"float\" value=\"0.0\" />\n"
+        "    <output name=\"out\" type=\"float\" />\n"
+        "  </nodedef>\n"
+        "  <implementation name=\"IM_test_scn_c_float_genglsl\" nodedef=\"ND_test_scn_c_float\" file=\"test_scn_c.glsl\" function=\"test_scn_c\" target=\"genglsl\" />\n"
+        "  <nodedef name=\"ND_test_scn_b_float\" node=\"test_scn_b\">\n"
+        "    <input name=\"x\" type=\"float\" value=\"0.0\" />\n"
+        "    <output name=\"out\" type=\"float\" />\n"
+        "  </nodedef>\n"
+        "  <implementation name=\"IM_test_scn_b_float_genglsl\" nodedef=\"ND_test_scn_b_float\" file=\"test_scn_b.glsl\" function=\"test_scn_b\" target=\"genglsl\" />\n"
+        "  <nodedef name=\"ND_test_scn_a_float\" node=\"test_scn_a\">\n"
+        "    <input name=\"x\" type=\"float\" value=\"0.0\" />\n"
+        "    <output name=\"out\" type=\"float\" />\n"
+        "  </nodedef>\n"
+        "  <implementation name=\"IM_test_scn_a_float_genglsl\" nodedef=\"ND_test_scn_a_float\" file=\"sub/test_scn_a.glsl\" function=\"test_scn_a\" target=\"genglsl\" />\n"
+        "  <nodedef name=\"ND_test_scn_d_float\" node=\"test_scn_d\">\n"
+        "    <input name=\"x\" type=\"float\" value=\"0.0\" />\n"
+        "    <output name=\"out\" type=\"float\" />\n"
+        "  </nodedef>\n"
+        "  <implementation name=\"IM_test_scn_d_float_genglsl\" nodedef=\"ND_test_scn_d_float\" file=\"test_scn_d.glsl\" function=\"test_scn_d\" target=\"genglsl\" />\n"
+        "</materialx>\n";
+
+    mx::FileSearchPath searchPath = mx::getDefaultDataSearchPath();
+    mx::DocumentPtr libraries = mx::createDocument();
+    mx::loadLibraries({ "libraries" }, searchPath, libraries);
+
+    mx::DocumentPtr customLib = mx::createDocument();
+    mx::readFromXmlString(customLib, customDefsXml);
+    libraries->importLibrary(customLib);
+
+    // Pattern 1: Upstream SourceCodeNode B emitted before downstream A (#includes B)
+    const std::string upstreamNodeThenInclude =
+        "<?xml version=\"1.0\"?>\n"
+        "<materialx version=\"1.39\">\n"
+        "  <test_scn_b name=\"node_b\" type=\"float\">\n"
+        "    <input name=\"x\" type=\"float\" value=\"1.0\" />\n"
+        "  </test_scn_b>\n"
+        "  <test_scn_a name=\"node_a\" type=\"float\">\n"
+        "    <input name=\"x\" type=\"float\" nodename=\"node_b\" />\n"
+        "  </test_scn_a>\n"
+        "  <output name=\"out\" type=\"float\" nodename=\"node_a\" />\n"
+        "</materialx>\n";
+
+    // Pattern 2: Upstream A (#includes B) emitted before downstream SourceCodeNode B
+    const std::string upstreamIncludeThenNode =
+        "<?xml version=\"1.0\"?>\n"
+        "<materialx version=\"1.39\">\n"
+        "  <test_scn_a name=\"node_a\" type=\"float\">\n"
+        "    <input name=\"x\" type=\"float\" value=\"1.0\" />\n"
+        "  </test_scn_a>\n"
+        "  <test_scn_b name=\"node_b\" type=\"float\">\n"
+        "    <input name=\"x\" type=\"float\" nodename=\"node_a\" />\n"
+        "  </test_scn_b>\n"
+        "  <output name=\"out\" type=\"float\" nodename=\"node_b\" />\n"
+        "</materialx>\n";
+
+    // Pattern 3: Diamond — A and D both #include B, plus direct SourceCodeNode B
+    const std::string diamondPattern =
+        "<?xml version=\"1.0\"?>\n"
+        "<materialx version=\"1.39\">\n"
+        "  <test_scn_a name=\"node_a\" type=\"float\">\n"
+        "    <input name=\"x\" type=\"float\" value=\"1.0\" />\n"
+        "  </test_scn_a>\n"
+        "  <test_scn_d name=\"node_d\" type=\"float\">\n"
+        "    <input name=\"x\" type=\"float\" value=\"2.0\" />\n"
+        "  </test_scn_d>\n"
+        "  <test_scn_b name=\"node_b\" type=\"float\">\n"
+        "    <input name=\"x\" type=\"float\" value=\"3.0\" />\n"
+        "  </test_scn_b>\n"
+        "  <add name=\"sum1\" type=\"float\">\n"
+        "    <input name=\"in1\" type=\"float\" nodename=\"node_a\" />\n"
+        "    <input name=\"in2\" type=\"float\" nodename=\"node_d\" />\n"
+        "  </add>\n"
+        "  <add name=\"sum2\" type=\"float\">\n"
+        "    <input name=\"in1\" type=\"float\" nodename=\"sum1\" />\n"
+        "    <input name=\"in2\" type=\"float\" nodename=\"node_b\" />\n"
+        "  </add>\n"
+        "  <output name=\"out\" type=\"float\" nodename=\"sum2\" />\n"
+        "</materialx>\n";
+
+    // Pattern 4: Mixed transitive chain — C -> A (#includes B -> C) -> B
+    const std::string transitiveChainPattern =
+        "<?xml version=\"1.0\"?>\n"
+        "<materialx version=\"1.39\">\n"
+        "  <test_scn_c name=\"node_c\" type=\"float\">\n"
+        "    <input name=\"x\" type=\"float\" value=\"1.0\" />\n"
+        "  </test_scn_c>\n"
+        "  <test_scn_a name=\"node_a\" type=\"float\">\n"
+        "    <input name=\"x\" type=\"float\" nodename=\"node_c\" />\n"
+        "  </test_scn_a>\n"
+        "  <test_scn_b name=\"node_b\" type=\"float\">\n"
+        "    <input name=\"x\" type=\"float\" nodename=\"node_a\" />\n"
+        "  </test_scn_b>\n"
+        "  <output name=\"out\" type=\"float\" nodename=\"node_b\" />\n"
+        "</materialx>\n";
+
+    const std::vector<std::string> defsABC = {
+        "void test_scn_c(",
+        "void test_scn_b(",
+        "void test_scn_a("
+    };
+    const std::vector<std::pair<std::string, std::string>> orderABC = {
+        { "void test_scn_c(", "void test_scn_b(" },
+        { "void test_scn_b(", "void test_scn_a(" }
+    };
+    const std::vector<mx::FilePath> depsABC = { fileC, fileB, fileA };
+
+    const std::vector<std::string> defsABCD = {
+        "void test_scn_c(",
+        "void test_scn_b(",
+        "void test_scn_a(",
+        "void test_scn_d("
+    };
+    const std::vector<std::pair<std::string, std::string>> orderABCD = {
+        { "void test_scn_c(", "void test_scn_b(" },
+        { "void test_scn_b(", "void test_scn_a(" },
+        { "void test_scn_b(", "void test_scn_d(" }
+    };
+    const std::vector<mx::FilePath> depsABCD = { fileC, fileB, fileA, fileD };
+
+    auto runAllPatterns = [&](auto&& factory)
+    {
+        checkSourceCodeIncludeDedup(libraries, tempDir, upstreamNodeThenInclude, defsABC, orderABC, depsABC, factory());
+        checkSourceCodeIncludeDedup(libraries, tempDir, upstreamIncludeThenNode, defsABC, orderABC, depsABC, factory());
+        checkSourceCodeIncludeDedup(libraries, tempDir, diamondPattern, defsABCD, orderABCD, depsABCD, factory());
+        checkSourceCodeIncludeDedup(libraries, tempDir, transitiveChainPattern, defsABC, orderABC, depsABC, factory());
+    };
+
+#ifdef MATERIALX_BUILD_GEN_GLSL
+    runAllPatterns([]() { return mx::GlslShaderGenerator::create(); });
+#endif
+#ifdef MATERIALX_BUILD_GEN_SLANG
+    runAllPatterns([]() { return mx::SlangShaderGenerator::create(); });
 #endif
 }
 
