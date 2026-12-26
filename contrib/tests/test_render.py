@@ -61,6 +61,7 @@ class CliOptions:
     no_render: bool = False
     flip_threshold: float = 0.05
     html_report: bool = False
+    ref_backend: str | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -379,10 +380,10 @@ def _check_shader_baselines(result, baseline_dir: Path):
 # ---------------------------------------------------------------------------
 
 def _compare_render(
-    result, image_ref_dir: Path, threshold: float,
+    result, ref_image: Path, threshold: float,
     *, save_heatmap: bool = False,
 ):
-    """Compare a rendered image against the reference environment's render.
+    """Compare a rendered image against a reference render.
 
     Uses NVIDIA FLIP to compute a perceptual difference metric.
     Saves a magma heatmap (``*_diff.png``) next to the rendered image
@@ -395,11 +396,10 @@ def _compare_render(
     if not result.output_path or not result.output_path.exists():
         return
 
-    ref_image = image_ref_dir / result.output_path.name
     if not ref_image.exists():
         pytest.fail(
             f"Reference render not found: {ref_image}\n"
-            f"Run the reference environment first."
+            f"Run the reference environment or reference backend first."
         )
 
     import flip_evaluator as flip
@@ -487,7 +487,6 @@ def _render_elements(
 
     no_render = env.cli_options.no_render
     baseline_dir = env.get_baseline_dir(output_path)
-    image_ref_dir = env.get_image_ref_dir(output_path)
 
     for elem, elem_name in elements:
         with subtests.test(msg=elem_name):
@@ -511,12 +510,16 @@ def _render_elements(
             if baseline_dir is not None:
                 _check_shader_baselines(result, baseline_dir)
 
-            if image_ref_dir is not None and not no_render:
-                _compare_render(
-                    result, image_ref_dir,
-                    env.cli_options.flip_threshold,
-                    save_heatmap=env.cli_options.html_report,
+            if not no_render and result.output_path is not None:
+                ref_image = env.get_image_ref_path(
+                    result.output_path, output_path,
                 )
+                if ref_image is not None:
+                    _compare_render(
+                        result, ref_image,
+                        env.cli_options.flip_threshold,
+                        save_heatmap=env.cli_options.html_report,
+                    )
 
 
 def run_render_test(
@@ -602,6 +605,30 @@ class RenderEnvironment:
         except ValueError:
             return None
         return self.cli_options.output_root / self.image_ref_env_subpath / rel
+
+    def get_image_ref_path(
+        self, rendered_path: Path, output_path: Path,
+    ) -> Path | None:
+        """Return the reference image to FLIP-compare *rendered_path* against.
+
+        Cross-environment references (``image_ref_env_subpath``) compare the
+        same backend across environments and take precedence.  Otherwise,
+        ``--ref-backend`` compares this backend against another backend's
+        renders in the same output directory.
+        """
+        image_ref_dir = self.get_image_ref_dir(output_path)
+        if image_ref_dir is not None:
+            return image_ref_dir / rendered_path.name
+        ref_backend = self.cli_options.ref_backend
+        if ref_backend and ref_backend != self.backend.id:
+            suffix = f"_{self.backend.id}{rendered_path.suffix}"
+            if rendered_path.name.endswith(suffix):
+                ref_name = (
+                    rendered_path.name[: -len(suffix)]
+                    + f"_{ref_backend}{rendered_path.suffix}"
+                )
+                return output_path / ref_name
+        return None
 
     def get_baseline_dir(self, output_path: Path) -> Path | None:
         """Return the committed baseline directory for *output_path*.

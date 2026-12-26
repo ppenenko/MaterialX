@@ -195,6 +195,7 @@ means running `test_render.py` (stdlib) before
 | `--output-dir` | `contrib/` | Output root directory |
 | `--no-render` | off | Skip GPU rendering (shader generation only) |
 | `--flip-threshold` | `0.05` | Mean FLIP error threshold |
+| `--ref-backend` | *(none)* | FLIP-compare renders against another backend in the same output directory (e.g. `--ref-backend glsl` when running `-m slang`) |
 
 ## Backends
 
@@ -231,6 +232,28 @@ implementations.  The shader baselines include these test-only tangents.
 command lines, so neither `OSL_ROOT` nor the temporary directory may
 contain spaces.
 
+## Headless Software Rasterization (Linux)
+
+Both GLSL and Slang rendering can run on headless CPU-only Linux machines
+(such as GitHub Actions runners) using Mesa software rasterizers:
+
+- **GLSL via LLVMpipe** (`libgl1-mesa-dri`, `xvfb`):
+
+```bash
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x960x24" \
+  pytest test_render.py -m glsl -k "TestRenderAswfMaterials and Examples/" \
+  --output-dir /tmp/ci_sw
+```
+
+- **Slang via Lavapipe** (`mesa-vulkan-drivers`), FLIP-compared against GLSL:
+
+```bash
+MATERIALX_SLANG_DEVICE=Vulkan MATERIALX_SLANG_SOFTWARE=1 \
+  pytest test_render.py -m slang -k "TestRenderAswfMaterials and Examples/" \
+  --output-dir /tmp/ci_sw --ref-backend glsl \
+  --html /tmp/ci_sw/slang_vs_glsl.html --self-contained-html
+```
+
 ## CI Workflow
 
 ```
@@ -253,4 +276,5 @@ comparison against committed ``.glsl`` baselines) whenever
 committed tree.
 
 If CI lacks a GPU, pass ``--no-render`` to skip GPU rendering while
-still generating shaders and running RefDiffer.
+still generating shaders and running RefDiffer, or use the software
+rasterization workflow (`.github/workflows/sw-render-tests.yml`).

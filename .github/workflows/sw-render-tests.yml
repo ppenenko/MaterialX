@@ -1,0 +1,227 @@
+name: Software Render Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      test_filter:
+        description: pytest -k filter for test_render.py (default renders all 35 ASWF Examples materials)
+        type: string
+        default: "TestRenderAswfMaterials and Examples/"
+      flip_threshold:
+        description: Maximum allowed mean FLIP error
+        type: string
+        default: "0.05"
+      run_metashade:
+        description: Run test_render_metashade.py GLSL render + FLIP tests (requires StandardSurface in test_filter)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sw-render-tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CMAKE_BUILD_PARALLEL_LEVEL: 4
+
+jobs:
+  sw-render-linux:
+    name: Linux Software Render (LLVMpipe GLSL + Lavapipe Slang)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      RENDER_OUT: ${{ runner.temp }}/sw_renders
+      REPORT_DIR: ${{ runner.temp }}/sw_reports
+      TEST_FILTER: ${{ inputs.test_filter || 'TestRenderAswfMaterials and Examples/' }}
+      FLIP_THRESHOLD: ${{ inputs.flip_threshold || '0.05' }}
+
+    steps:
+    - name: Sync Repository
+      uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      with:
+        submodules: recursive
+
+    - name: Install System Dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y \
+          xorg-dev \
+          ninja-build \
+          xvfb \
+          libgl1-mesa-dri \
+          libglu1-mesa \
+          mesa-utils \
+          mesa-vulkan-drivers \
+          libvulkan1 \
+          vulkan-tools
+
+    - name: Setup Python
+      uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
+      with:
+        python-version: "3.12"
+
+    - name: Install Python Test Dependencies
+      run: |
+        python -m pip install --upgrade pip
+        python -m pip install \
+          setuptools \
+          pytest \
+          pytest-html \
+          pytest-metadata \
+          pytest-subtests \
+          flip-evaluator \
+          Pillow \
+          numpy \
+          contrib/metashade
+
+    - name: CMake Generate
+      run: |
+        cmake -S . -B build -G Ninja \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DMATERIALX_BUILD_SHARED_LIBS=ON \
+          -DMATERIALX_BUILD_PYTHON=ON \
+          -DMATERIALX_BUILD_RENDER=ON \
+          -DMATERIALX_BUILD_RENDER_SLANG=ON \
+          -DMATERIALX_BUILD_GEN_GLSL=ON \
+          -DMATERIALX_BUILD_GEN_OSL=ON \
+          -DMATERIALX_BUILD_GEN_SLANG=ON \
+          -DMATERIALX_BUILD_VIEWER=OFF \
+          -DMATERIALX_BUILD_GRAPH_EDITOR=OFF \
+          -DMATERIALX_BUILD_TESTS=OFF \
+          -DMATERIALX_WARNINGS_AS_ERRORS=ON
+
+    - name: CMake Build and Install
+      run: cmake --build build --target install
+
+    - name: Verify Software Renderers
+      run: |
+        mkdir -p "$RENDER_OUT" "$REPORT_DIR"
+        echo "=== OpenGL (LLVMpipe) ==="
+        LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x960x24" glxinfo -B || true
+        echo "=== Vulkan (Lavapipe) ==="
+        LVP_ICD=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json 2>/dev/null | head -n 1 || true)
+        if [ -n "$LVP_ICD" ]; then
+          echo "VK_ICD_FILENAMES=$LVP_ICD" >> "$GITHUB_ENV"
+          export VK_ICD_FILENAMES="$LVP_ICD"
+        fi
+        vulkaninfo --summary || true
+        echo "=== PyMaterialX Render Modules ==="
+        python -c "
+        import MaterialX as mx
+        import MaterialX.PyMaterialXRender as mx_render
+        import MaterialX.PyMaterialXRenderGlsl as mx_render_glsl
+        import MaterialX.PyMaterialXRenderSlang as mx_render_slang
+        r = mx_render_slang.SlangRenderer.create(64, 64, mx_render.BaseType.UINT8)
+        r.initialize(deviceType='Vulkan', useSoftwareAdapter=True, shaderCachePath=mx.FilePath())
+        print('PyMaterialXRenderGlsl:', mx_render_glsl.__file__)
+        print('PyMaterialXRenderSlang:', mx_render_slang.__file__)
+        print('Slang software adapter:', r.getAdapterName())
+        "
+
+    - name: GLSL Render Tests (LLVMpipe)
+      working-directory: contrib/tests
+      env:
+        LIBGL_ALWAYS_SOFTWARE: "1"
+      run: |
+        xvfb-run -a -s "-screen 0 1280x960x24" \
+          python -m pytest test_render.py \
+          -m glsl \
+          -k "$TEST_FILTER" \
+          --output-dir "$RENDER_OUT" \
+          --html "$REPORT_DIR/glsl_llvmpipe.html" \
+          --self-contained-html \
+          -v
+
+    - name: Slang Render Tests (Lavapipe) & FLIP vs GLSL
+      working-directory: contrib/tests
+      env:
+        MATERIALX_SLANG_DEVICE: Vulkan
+        MATERIALX_SLANG_SOFTWARE: "1"
+      run: |
+        python -m pytest test_render.py \
+          -m slang \
+          -k "$TEST_FILTER" \
+          --output-dir "$RENDER_OUT" \
+          --ref-backend glsl \
+          --flip-threshold "$FLIP_THRESHOLD" \
+          --html "$REPORT_DIR/slang_vs_glsl_flip.html" \
+          --self-contained-html \
+          -v
+
+    - name: Metashade GLSL Render Tests (LLVMpipe) & FLIP vs Stdlib
+      if: (github.event_name != 'workflow_dispatch' || inputs.run_metashade)
+      working-directory: contrib/tests
+      env:
+        LIBGL_ALWAYS_SOFTWARE: "1"
+      run: |
+        xvfb-run -a -s "-screen 0 1280x960x24" \
+          python -m pytest test_render_metashade.py \
+          -m glsl \
+          -k "TestRenderMetashadeBasic or TestRenderMetashadeJulia2d or TestRenderMetashadeNoisySquares2d or (TestRenderMetashadeStandardSurface and not Pruned and not chess_set and not look_)" \
+          --output-dir "$RENDER_OUT" \
+          --flip-threshold "$FLIP_THRESHOLD" \
+          --html "$REPORT_DIR/metashade_glsl_flip.html" \
+          --self-contained-html \
+          -v
+
+    - name: Write FLIP Summary
+      if: always()
+      run: |
+        python - << 'EOF'
+        import os
+        from pathlib import Path
+        import flip_evaluator as flip
+        import numpy as np
+
+        summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+        render_root = Path(os.environ["RENDER_OUT"]) / "renders"
+        if not summary_path or not render_root.exists():
+            raise SystemExit(0)
+
+        rows = []
+        for glsl_png in sorted(render_root.rglob("*_glsl.png")):
+            slang_png = glsl_png.with_name(
+                glsl_png.name.replace("_glsl.png", "_slang.png")
+            )
+            if not slang_png.exists():
+                continue
+            fmap, fmean, _ = flip.evaluate(
+                str(glsl_png), str(slang_png),
+                "LDR", inputsRGB=True, applyMagma=False,
+                computeMeanError=True, parameters={"ppd": 70.0},
+            )
+            rel = glsl_png.relative_to(render_root)
+            label = str(rel.parent / glsl_png.stem.removesuffix("_glsl"))
+            rows.append((label, float(fmean), float(np.array(fmap).max())))
+
+        lines = ["## Software Render FLIP Summary (Slang Lavapipe vs GLSL LLVMpipe)", ""]
+        if rows:
+            means = sorted(r[1] for r in rows)
+            lines.append(
+                f"Compared **{len(rows)}** elements — "
+                f"min `{means[0]:.6f}`, median `{means[len(means)//2]:.6f}`, max `{means[-1]:.6f}` "
+                f"(threshold `{os.environ.get('FLIP_THRESHOLD', '0.05')}`)."
+            )
+            lines.extend(["", "| Material / Element | Mean FLIP | Max FLIP |", "|---|---:|---:|"])
+            for label, fmean, fmax in rows:
+                lines.append(f"| `{label}` | `{fmean:.6f}` | `{fmax:.6f}` |")
+        else:
+            lines.append("No matching GLSL/Slang render pairs were produced.")
+
+        with open(summary_path, "a", encoding="utf-8") as fh:
+            fh.write("\n".join(lines) + "\n")
+        EOF
+
+    - name: Upload HTML Reports and Rendered PNGs
+      if: always()
+      uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7
+      with:
+        name: MaterialX_SoftwareRender_Linux
+        path: |
+          ${{ runner.temp }}/sw_reports/*.html
+          ${{ runner.temp }}/sw_renders/**/*.png
+        if-no-files-found: warn

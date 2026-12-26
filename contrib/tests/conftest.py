@@ -79,6 +79,17 @@ def pytest_addoption(parser):
         help="Skip GPU rendering; only generate shaders and run source comparisons.",
     )
     parser.addoption(
+        "--ref-backend",
+        action="store",
+        choices=sorted(BACKENDS.keys()),
+        default=None,
+        help=(
+            "Compare rendered images against another backend's renders in "
+            "the same output directory (e.g. '--ref-backend glsl' when "
+            "running '-m slang')."
+        ),
+    )
+    parser.addoption(
         "--perfetto-trace",
         action="store",
         default=None,
@@ -121,6 +132,7 @@ def cli_options(request, repo_root):
         no_render=request.config.getoption("--no-render"),
         flip_threshold=request.config.getoption("--flip-threshold"),
         html_report=html_report,
+        ref_backend=request.config.getoption("--ref-backend"),
     )
 
 
@@ -401,22 +413,31 @@ def _append_visual_extras(report):
 
     import MaterialX as mx
     valid_elem_name = mx.createValidName(subtest_name)
-    rendered_files = list(output_path.glob(f"{valid_elem_name}_*.png"))
-    rendered_files = [
-        f for f in rendered_files if not f.name.endswith("_diff.png")
-    ]
-    if not rendered_files:
+    rendered_file = output_path / f"{valid_elem_name}_{env.backend.id}.png"
+    if not rendered_file.exists():
         return
 
-    rendered_file = rendered_files[0]
-
-    image_ref_dir = env.get_image_ref_dir(output_path)
-    baseline_file = None
-    if image_ref_dir:
-        candidate = image_ref_dir / rendered_file.name
-        if candidate.exists():
-            baseline_file = candidate
+    ref_candidate = env.get_image_ref_path(rendered_file, output_path)
+    baseline_file = (
+        ref_candidate if ref_candidate and ref_candidate.exists() else None
+    )
     heatmap_file = rendered_file.parent / f"{rendered_file.stem}_diff.png"
+
+    is_cross_backend = (
+        env.get_image_ref_dir(output_path) is None
+        and env.cli_options.ref_backend
+        and env.cli_options.ref_backend != env.backend.id
+    )
+    baseline_label = (
+        f"Baseline ({env.cli_options.ref_backend})"
+        if is_cross_backend
+        else "Baseline"
+    )
+    rendered_label = (
+        f"Rendered ({env.backend.id})"
+        if is_cross_backend
+        else "Rendered"
+    )
 
     import os
     try:
@@ -489,21 +510,21 @@ def _append_visual_extras(report):
     if baseline_src:
         panels.append(
             f'<div style="flex:1; min-width:200px; text-align:center;">'
-            f'<div style="font-weight:bold; margin-bottom:6px; font-size:12px; color:#555;">Baseline</div>'
+            f'<div style="font-weight:bold; margin-bottom:6px; font-size:12px; color:#555;">{baseline_label}</div>'
             f'<img src="{baseline_src}" style="{_IMG_STYLE}" />'
             f'</div>'
         )
-    elif image_ref_dir:
+    elif ref_candidate is not None:
         panels.append(
             f'<div style="flex:1; min-width:200px; text-align:center;">'
-            f'<div style="font-weight:bold; margin-bottom:6px; font-size:12px; color:#555;">Baseline</div>'
+            f'<div style="font-weight:bold; margin-bottom:6px; font-size:12px; color:#555;">{baseline_label}</div>'
             f'<div style="{_PLACEHOLDER_STYLE}">Baseline image missing</div>'
             f'</div>'
         )
 
     panels.append(
         f'<div style="flex:1; min-width:200px; text-align:center;">'
-        f'<div style="font-weight:bold; margin-bottom:6px; font-size:12px; color:#555;">Rendered</div>'
+        f'<div style="font-weight:bold; margin-bottom:6px; font-size:12px; color:#555;">{rendered_label}</div>'
         f'<img src="{rendered_src}" style="{_IMG_STYLE}" />'
         f'</div>'
     )
