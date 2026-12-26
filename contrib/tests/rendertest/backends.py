@@ -60,6 +60,8 @@ class Backend:
     has_vertex_stage: bool
     # OpenGL readbacks are bottom-up; images read from disk are not.
     flip_saved_image: bool = True
+    # Whether committed shader baselines exist under contrib/renders/.
+    has_committed_baselines: bool = True
 
     def __init__(
         self,
@@ -414,6 +416,46 @@ class OslBackend(Backend):
         return overrides
 
 
+class WgslBackend(Backend):
+    """WGSL generation, rendered headlessly via ``wgpu-py``.
+
+    Uses ``PyMaterialXGenGlsl.WgslShaderGenerator`` until upstream native
+    ``MaterialXGenWgsl`` (ASWF PR #2996) lands; :class:`WgpuRenderer`
+    accepts both GLSL-450 split-sampler shaders and native WGSL modules.
+    """
+
+    id = "wgsl"
+    generator_class = mx_gen_glsl.WgslShaderGenerator
+    file_extension = "wgsl"
+    has_vertex_stage = True
+    flip_saved_image = False
+    has_committed_baselines = False
+
+    @classmethod
+    def _create_renderer(cls, search_path, scene_options):
+        try:
+            from rendertest.wgpu_renderer import WgpuRenderer
+        except ImportError as exc:
+            raise RuntimeError(
+                "WGSL rendering requires wgpu-py (pip install wgpu)"
+            ) from exc
+
+        renderer = WgpuRenderer.create(
+            scene_options.width, scene_options.height,
+            mx_render.BaseType.UINT8,
+        )
+        renderer.initialize()
+        image_handler = mx_render.ImageHandler.create(
+            mx_render.StbImageLoader.create(),
+        )
+        setup_raster_scene(renderer, image_handler, search_path, scene_options)
+        return renderer
+
+
 BACKENDS: dict[str, type[Backend]] = {
-    backend.id: backend for backend in (GlslBackend, OslBackend)
+    backend.id: backend for backend in (GlslBackend, OslBackend, WgslBackend)
 }
+
+# Backends run by default when neither ``--renderer`` nor ``-m wgsl`` is passed.
+DEFAULT_BACKENDS: tuple[str, ...] = (GlslBackend.id, OslBackend.id)
+

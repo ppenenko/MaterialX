@@ -5,4 +5,6 @@
   handling for MaterialX's C++ ``ShaderRenderer`` classes.
 - :mod:`rendertest.backends` -- one :class:`~rendertest.backends.Backend`
   per MaterialX shader generator, pairing it with an optional renderer.
+- :mod:`rendertest.wgpu_renderer` -- headless WebGPU renderer powered by
+  ``wgpu-py`` for WGSL render validation.
 """

@@ -508,7 +508,10 @@ def _render_elements(
                 f"{result.error or result.shader_errors or 'Unknown error'}"
             )
 
-            if baseline_dir is not None:
+            if (
+                baseline_dir is not None
+                and getattr(env.backend, "has_committed_baselines", True)
+            ):
                 _check_shader_baselines(result, baseline_dir)
 
             if image_ref_dir is not None and not no_render:

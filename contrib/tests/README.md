@@ -9,8 +9,9 @@ Support code lives in the `rendertest/` package next to the tests:
 | Module | Contents |
 |---|---|
 | `codegen.py` | Configures a MaterialX `GenContext` and generates shaders |
-| `scene_setup.py` | Camera, geometry, lighting and image setup for C++ `ShaderRenderer`s |
+| `scene_setup.py` | Camera, geometry, lighting and image setup for C++ `ShaderRenderer`s and `WgpuRenderer` |
 | `backends.py` | One `Backend` per shader generator, with an optional renderer |
+| `wgpu_renderer.py` | Headless WebGPU renderer built on `wgpu-py` for WGSL render validation |
 
 ## Prerequisites
 
@@ -194,13 +195,14 @@ means running `test_render.py` (stdlib) before
 |---|---|---|
 | `--output-dir` | `contrib/` | Output root directory |
 | `--no-render` | off | Skip GPU rendering (shader generation only) |
+| `--renderer` | `glsl,osl` | Comma-separated backend id(s) to run (`glsl`, `osl`, `wgsl`, or `all`) |
 | `--flip-threshold` | `0.05` | Mean FLIP error threshold |
 
 ## Backends
 
-Tests that use the `backend` fixture run once per backend (`glsl`, `osl`).
-Each backend id is also a marker, so select backends with `-m`, e.g.
-`-m glsl` or `-m osl`.
+Tests that use the `backend` fixture run once per selected backend (by default
+`glsl` and `osl`).  Select backends with `--renderer` (e.g. `--renderer wgsl`)
+or pytest markers (`-m glsl`, `-m osl`, `-m wgsl`).
 
 The GLSL backend renders with MaterialX's OpenGL `GlslRenderer`.  The OSL
 backend renders with OSL's `testrender` through MaterialX's `OslRenderer`
@@ -212,6 +214,21 @@ directory, and only the `*_osl.png` images land next to the baselines.
 ```bash
 OSL_ROOT=/path/to/osl/install pytest test_render.py -m osl -v
 ```
+
+The WGSL backend (`--renderer wgsl` / `-m wgsl`) renders headlessly through
+[wgpu-py](https://github.com/pygfx/wgpu-py) (`pip install -e ".[test,wgsl]"`),
+requiring no X11 display server and working on Mesa Lavapipe in headless CI:
+
+```bash
+pytest test_render.py --renderer wgsl --output-dir /tmp/wgsl -k standard_surface_default -v
+```
+
+Until upstream native `MaterialXGenWgsl` (ASWF PR #2996) lands, `WgslBackend`
+uses `PyMaterialXGenGlsl.WgslShaderGenerator` (GLSL 450 with split textures
+and samplers), compiled directly via `wgpu-native`'s built-in Naga GLSL
+frontend.  `WgpuRenderer` also natively accepts WGSL shaders directly
+(`create_program_from_wgsl` / `createProgram`) so it is ready for native
+`genwgsl` output without architectural changes.
 
 The OSL backend uses MaterialXTest's OSL render settings: its utility
 shaders and scene template, the same `-aa` sample counts, the radiance map

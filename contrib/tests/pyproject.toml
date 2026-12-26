@@ -14,6 +14,10 @@ test = [
     "Pillow",  # Heatmap image I/O (not declared by flip-evaluator)
     "numpy",  # Array ops for heatmap conversion (not declared by flip-evaluator)
 ]
+wgsl = [
+    "wgpu>=0.19",  # Headless WebGPU rendering (Vulkan/Lavapipe, Metal, DX12)
+    "numpy",  # Buffer packing and mipmap generation
+]
 
 [tool.pytest.ini_options]
 render_collapsed = ""
@@ -32,4 +36,5 @@ markers = [
     "render: marks tests that perform GPU rendering",
     "glsl: tests run through the GLSL backend",
     "osl: tests run through the OSL backend",
+    "wgsl: tests run through the WGSL (wgpu-py) backend",
 ]

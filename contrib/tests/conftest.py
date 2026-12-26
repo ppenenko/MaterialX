@@ -33,7 +33,7 @@ def _add_materialx_dll_directory():
 _add_materialx_dll_directory()
 
 import MaterialX as mx
-from rendertest.backends import BACKENDS
+from rendertest.backends import BACKENDS, DEFAULT_BACKENDS
 from rendertest.scene_setup import SceneOptions
 
 
@@ -77,6 +77,16 @@ def pytest_addoption(parser):
         action="store_true",
         default=False,
         help="Skip GPU rendering; only generate shaders and run source comparisons.",
+    )
+    parser.addoption(
+        "--renderer",
+        action="store",
+        default=None,
+        help=(
+            "Comma-separated backend id(s) to run (e.g. 'wgsl', 'glsl', "
+            "'osl', or 'all').  Overrides the default backend set "
+            f"({', '.join(DEFAULT_BACKENDS)})."
+        ),
     )
     parser.addoption(
         "--perfetto-trace",
@@ -197,18 +207,44 @@ def scene_options(repo_root, mtlx_test_options, cli_options):
     )
 
 
-@pytest.fixture(
-    scope="session",
-    params=[
-        pytest.param(backend_id, marks=getattr(pytest.mark, backend_id))
-        for backend_id in BACKENDS
-    ],
-)
+def _selected_backend_ids(config) -> list[str]:
+    """Resolve active backend ids from ``--renderer`` or ``-m`` expressions."""
+    renderer_opt = config.getoption("--renderer")
+    if renderer_opt:
+        requested = [r.strip() for r in renderer_opt.split(",") if r.strip()]
+        if "all" in requested:
+            return list(BACKENDS.keys())
+        unknown = [r for r in requested if r not in BACKENDS]
+        if unknown:
+            raise pytest.UsageError(
+                f"Unknown --renderer value(s): {', '.join(unknown)}. "
+                f"Available: {', '.join(BACKENDS.keys())}, all"
+            )
+        return requested
+
+    markexpr = getattr(config.option, "markexpr", "") or ""
+    if any(b in markexpr for b in BACKENDS if b not in DEFAULT_BACKENDS):
+        return list(BACKENDS.keys())
+    return list(DEFAULT_BACKENDS)
+
+
+def pytest_generate_tests(metafunc):
+    """Parametrize the session-scoped ``backend`` fixture from CLI options."""
+    if "backend" in metafunc.fixturenames:
+        backend_ids = _selected_backend_ids(metafunc.config)
+        params = [
+            pytest.param(backend_id, marks=getattr(pytest.mark, backend_id))
+            for backend_id in backend_ids
+        ]
+        metafunc.parametrize("backend", params, indirect=True, scope="session")
+
+
+@pytest.fixture(scope="session")
 def backend(request, stdlib, search_path, scene_options):
     """Session-scoped :class:`~rendertest.backends.Backend` per generator.
 
-    Every test using it runs once per backend.  Each backend id is also
-    a marker, so select backends with ``-m``, e.g. ``-m osl``.
+    Every test using it runs once per selected backend.  Select backends
+    with ``--renderer <id>`` (e.g. ``--renderer wgsl``) or ``-m <id>``.
     """
     return BACKENDS[request.param].create(stdlib, search_path, scene_options)
 
