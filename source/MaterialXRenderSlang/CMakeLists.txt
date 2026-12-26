@@ -23,7 +23,7 @@ endif()
 set(SLANG_RHI_INSTALL OFF CACHE BOOL "Install slang-rhi" FORCE)
 add_subdirectory(${MATERIALX_SLANG_RHI_SOURCE_DIR} build)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    target_compile_options(slang-rhi PRIVATE -Wno-error=shadow)
+    target_compile_options(slang-rhi PRIVATE -Wno-error)
 endif()
 target_link_libraries(MaterialXRenderSlang PUBLIC slang-rhi)
 
