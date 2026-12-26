@@ -290,15 +290,15 @@ ShaderPort* SlangMaterial::findUniform(const std::string& path) const
     if (publicUniforms)
     {
         // Scan block based on path match predicate
-        port = publicUniforms->find([path](ShaderPort* port)
+        port = publicUniforms->find([path](ShaderPort* p)
         {
-            return (port && stringEndsWith(port->getPath(), path));
+            return (p && stringEndsWith(p->getPath(), path));
         });
         if (!port)
         {
-            port = publicUniforms->find([path](ShaderPort* port)
+            port = publicUniforms->find([path](ShaderPort* p)
             {
-                return (port && stringEndsWith(path, port->getName()));
+                return (p && stringEndsWith(path, p->getName()));
             });
         }
 
@@ -344,7 +344,7 @@ void SlangMaterial::modifyUniform(const std::string& path,
 }
 
 void SlangMaterial::prepareUsedResources(CameraPtr cam,
-                                         GeometryHandlerPtr geometryHandler,
+                                         GeometryHandlerPtr /*geometryHandler*/,
                                          ImageHandlerPtr imageHandler,
                                          LightHandlerPtr lightHandler)
 {

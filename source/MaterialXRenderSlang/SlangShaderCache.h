@@ -18,6 +18,7 @@ class SlangShaderCache : public rhi::IPersistentCache
 {
   public:
     SlangShaderCache(const FilePath& _cachePath);
+    virtual ~SlangShaderCache() = default;
 
     SLANG_NO_THROW rhi::Result SLANG_MCALL writeCache(ISlangBlob* key, ISlangBlob* data) override;
     SLANG_NO_THROW rhi::Result SLANG_MCALL queryCache(ISlangBlob* key, ISlangBlob** outData) override;

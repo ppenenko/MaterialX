@@ -51,7 +51,7 @@ class MX_RENDERSLANG_API SlangTextureHandler : public ImageHandler
 
     /// Unbinding image is not supported, the image stays bound until another image is bound,
     /// to the same cursor.
-    bool unbindImage(ImagePtr image) override { return true; }
+    bool unbindImage(ImagePtr /*image*/) override { return true; }
 
     /// Create rendering resources for the given image.
     bool createRenderResources(ImagePtr image, bool generateMipMaps, bool useAsRenderTarget = false) override;

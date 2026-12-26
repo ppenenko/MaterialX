@@ -129,6 +129,7 @@ std::pair<unsigned int, Image::BaseType> getImageConfig(rhi::Format format)
         case rhi::Format::BC7Unorm:
         case rhi::Format::BC7UnormSrgb:
         case rhi::Format::_Count:
+        default:
             return { 0, Image::BaseType::UINT8 };
     }
 
@@ -343,6 +344,7 @@ bool isScalarLikeType(slang::TypeReflection* type)
         case slang::TypeReflection::Kind::Feedback:
         case slang::TypeReflection::Kind::Pointer:
         case slang::TypeReflection::Kind::DynamicResource:
+        default:
             return false;
     }
 
@@ -365,6 +367,8 @@ bool isEqualType(slang::TypeReflection* slangType, TypeDesc mxType)
                 return mxType == Type::FLOAT;
             case slang::TypeReflection::ScalarType::Bool:
                 return mxType == Type::BOOLEAN;
+            default:
+                return false;
         };
     }
     else if (slangType->getKind() == slang::TypeReflection::Kind::Vector)

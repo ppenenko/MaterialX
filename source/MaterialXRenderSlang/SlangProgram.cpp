@@ -403,7 +403,7 @@ void SlangProgram::bindUniformDefaults()
     }
 }
 
-void SlangProgram::bindUniformGeomprops(MeshPtr mesh)
+void SlangProgram::bindUniformGeomprops(MeshPtr /*mesh*/)
 {
     static const std::string GEOMPROP_PREFIX = HW::GEOMPROP + "_";
     /// For now, mesh has no actual geomprops, so we just bind any int,
