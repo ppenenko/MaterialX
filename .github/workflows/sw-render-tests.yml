@@ -34,8 +34,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      RENDER_OUT: ${{ runner.temp }}/sw_renders
-      REPORT_DIR: ${{ runner.temp }}/sw_reports
       TEST_FILTER: ${{ inputs.test_filter || 'TestRenderAswfMaterials and Examples/' }}
       FLIP_THRESHOLD: ${{ inputs.flip_threshold || '0.05' }}
 
@@ -99,6 +97,10 @@ jobs:
 
     - name: Verify Software Renderers
       run: |
+        RENDER_OUT="${{ runner.temp }}/sw_renders"
+        REPORT_DIR="${{ runner.temp }}/sw_reports"
+        echo "RENDER_OUT=$RENDER_OUT" >> "$GITHUB_ENV"
+        echo "REPORT_DIR=$REPORT_DIR" >> "$GITHUB_ENV"
         mkdir -p "$RENDER_OUT" "$REPORT_DIR"
         echo "=== OpenGL (LLVMpipe) ==="
         LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x960x24" glxinfo -B || true
@@ -178,8 +180,11 @@ jobs:
         import numpy as np
 
         summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
-        render_root = Path(os.environ["RENDER_OUT"]) / "renders"
-        if not summary_path or not render_root.exists():
+        render_out = os.environ.get("RENDER_OUT")
+        if not summary_path or not render_out:
+            raise SystemExit(0)
+        render_root = Path(render_out) / "renders"
+        if not render_root.exists():
             raise SystemExit(0)
 
         rows = []
